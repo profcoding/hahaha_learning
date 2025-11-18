@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TOEIC 單字翻牌＋農場遊戲</title>
+
+<style>
+body { font-family: Arial, sans-serif; background:#f4f4f8; margin:0; padding:20px;}
+h1,h2 { text-align:center; color:#333;}
+button { padding:8px 14px; border:none; border-radius:6px; cursor:pointer; margin:4px;}
+button:hover { opacity:0.9; }
+.flip-card { background:transparent; width:260px; height:200px; perspective:1000px; margin:20px auto; cursor:pointer;}
+.flip-inner { position:relative; width:100%; height:100%; transition: transform 0.6s; transform-style:preserve-3d; }
+.flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+.flip-face { position:absolute; width:100%; height:100%; backface-visibility:hidden; border-radius:12px; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:18px; font-size:22px; text-align:center;}
+.front { background:#4a6cff; color:white;}
+.back { background:white; border:3px solid #4a6cff; transform:rotateY(180deg); font-size:16px; color:#333;}
+.fill-section { background:white; padding:20px; margin:30px auto; width:300px; border-radius:12px; box-shadow:0 0 6px rgba(0,0,0,0.1); text-align:center;}
+input { padding:8px; width:80%; border-radius:6px; border:1px solid #888; margin-top:10px;}
+.feedback { margin-top:10px; font-weight:bold;}
+.meme-grid { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:10px;}
+.meme { background:linear-gradient(90deg,#e0f7fa,#b2ebf2); padding:10px; border-radius:8px; text-align:center;}
+.farm { text-align:center; margin-top:30px;}
+.farm-item { display:inline-block; margin:5px; font-size:32px;}
+</style>
+</head>
+
+<body>
+<h1>TOEIC 單字翻牌＋農場遊戲</h1>
+
+<!-- 難度選擇 -->
+<div style="text-align:center;">
+    <label>選擇難度：</label>
+    <select id="difficulty">
+        <option value="low">10–350 分</option>
+        <option value="high">350–550 分</option>
+    </select>
+</div>
+
+<h2>📘 翻牌式單字學習</h2>
+<div class="flip-card" id="flipCard">
+    <div class="flip-inner">
+        <div class="flip-face front" id="wordFront">word</div>
+        <div class="flip-face back">
+            <div id="wordBackZh">中文</div>
+            <div id="wordBackEg">例句</div>
+            <div id="wordBackCn" style="color:#555; margin-top:4px;">例句中文翻譯</div>
+        </div>
+    </div>
+</div>
+
+<div style="text-align:center;">
+    <button onclick="nextWord()">下一個單字</button>
+    <button onclick="goBack()">⬅ 回上一個單字</button>
+</div>
+
+<hr>
+
+<h2>✏️ 填空測驗</h2>
+<div class="fill-section">
+    <p id="fillPrompt">a _ _ e</p>
+    <p id="fillChinese">中文提示</p>
+    <input id="fillInput" placeholder="輸入完整單字">
+    <button onclick="checkFill()">提交答案</button>
+    <p class="feedback" id="fillFeedback"></p>
+    <button onclick="nextFill()">下一題</button>
+</div>
+
+<hr>
+
+<h2>🎉 今日梗圖收集</h2>
+<div class="meme-grid" id="memeGrid"></div>
+<p style="text-align:center;">
+    <button onclick="markTodayDone()">今日以學習完畢!</button>
+</p>
+<p id="memeCount">今日已收集梗圖：0</p>
+
+<hr>
+<h2>🌾 農場解鎖</h2>
+<div class="farm" id="farmArea">
+    <span class="farm-item">🌱</span>
+</div>
+
+<script>
+// ===========================
+// 單字資料庫 + 中文 + 例句 + 例句中文
+// ===========================
+const toeicWords = [
+    {word:"job", meaning:"工作", example:"I got a new job last week.", exampleCn:"我上週找到新工作。", level:"low"},
+    {word:"meet", meaning:"見面；遇到", example:"Nice to meet you.", exampleCn:"很高興認識你。", level:"low"},
+    {word:"office", meaning:"辦公室", example:"She works in a big office.", exampleCn:"她在大辦公室工作。", level:"low"},
+    {word:"salary", meaning:"薪水", example:"His salary increased this year.", exampleCn:"他的薪水今年增加了。", level:"low"},
+    {word:"report", meaning:"報告", example:"I finished the report yesterday.", exampleCn:"我昨天完成了報告。", level:"low"},
+    {word:"market", meaning:"市場；行銷", example:"The market opens at 9 AM.", exampleCn:"市場上午九點開市。", level:"low"},
+    {word:"travel", meaning:"旅行", example:"I love to travel abroad.", exampleCn:"我喜歡出國旅行。", level:"low"},
+    {word:"income", meaning:"收入", example:"Her income is very high.", exampleCn:"她的收入很高。", level:"low"},
+    {word:"listen", meaning:"聆聽", example:"Please listen carefully.", exampleCn:"請仔細聆聽。", level:"low"},
+    {word:"product", meaning:"產品", example:"This product sells very well.", exampleCn:"這個產品賣得很好。", level:"high"},
+    {word:"training", meaning:"訓練", example:"We have training every Monday.", exampleCn:"我們每週一都有訓練。", level:"high"},
+    {word:"present", meaning:"呈現；禮物；現在的", example:"I gave her a present.", exampleCn:"我送她一個禮物。", level:"high"},
+    {word:"benefit", meaning:"好處；益處", example:"Exercise has many benefits.", exampleCn:"運動有很多好處。", level:"high"},
+    {word:"improve", meaning:"改善；提升", example:"Practice helps you improve.", exampleCn:"練習能幫助你進步。", level:"high"}
+];
+
+// ===========================
+// 狀態
+// ===========================
+let flipHistory = [];
+let currentIndex = -1;
+let currentWord = {};
+let fillHistory = [];
+let currentFill = {};
+let memesCollected = Number(localStorage.getItem("memesCollected") || 0);
+
+// ===========================
+// 翻牌功能
+// ===========================
+function filterByDifficulty() {
+    const diff = document.getElementById("difficulty").value;
+    return toeicWords.filter(w => diff==="low"? w.level==="low": w.level==="high");
+}
+
+function loadWord(step=1) {
+    const list = filterByDifficulty();
+    if(currentIndex===-1) currentIndex=0;
+    else currentIndex += step;
+    if(currentIndex<0) currentIndex=0;
+    if(currentIndex>=list.length) currentIndex=list.length-1;
+    currentWord = list[currentIndex];
+
+    document.getElementById("wordFront").textContent = currentWord.word;
+    document.getElementById("wordBackZh").textContent = currentWord.meaning;
+    document.getElementById("wordBackEg").textContent = currentWord.example;
+    document.getElementById("wordBackCn").textContent = currentWord.exampleCn;
+    document.getElementById("flipCard").classList.remove("flipped");
+}
+
+function nextWord() { loadWord(1); flipHistory.push(currentWord.word);}
+function goBack() { loadWord(-1);}
+
+// 點擊翻牌朗讀
+document.getElementById("flipCard").addEventListener("click",()=>{
+    document.getElementById("flipCard").classList.toggle("flipped");
+    if('speechSynthesis' in window){
+        let utter = new SpeechSynthesisUtterance(currentWord.word);
+        utter.lang = 'en-US';
+        speechSynthesis.speak(utter);
+    }
+});
+
+// ===========================
+// 填空功能
+// ===========================
+function makeFillBlank(word){
+    if(word.length<=2) return word;
+    let inner = "_".repeat(word.length-2);
+    return word[0]+inner+word[word.length-1];
+}
+
+function loadFill(){
+    const list = filterByDifficulty();
+    const item = list[Math.floor(Math.random()*list.length)];
+    currentFill = item;
+    document.getElementById("fillPrompt").textContent = makeFillBlank(item.word);
+    document.getElementById("fillChinese").textContent = "中文提示：" + item.meaning;
+    document.getElementById("fillInput").value="";
+    document.getElementById("fillFeedback").textContent="";
+}
+
+function checkFill(){
+    const user = document.getElementById("fillInput").value.trim().toLowerCase();
+    const fb = document.getElementById("fillFeedback");
+    if(!user){ fb.textContent="請先輸入答案！"; fb.style.color="orange"; return;}
+    if(user===currentFill.word){
+        fb.textContent="🎉 正確！";
+        fb.style.color="green";
+        addMeme();
+    } else {
+        fb.textContent=`❌ 答錯！正確答案是：${currentFill.word}`;
+        fb.style.color="red";
+    }
+}
+
+function nextFill(){ loadFill();}
+
+// ===========================
+// 梗圖收集
+// ===========================
+function addMeme(){
+    const memeList = [
+        "你真棒！👏","超神！🎉","進步神速！💪","學習達人！😎"
+    ];
+    const text = memeList[Math.floor(Math.random()*memeList.length)];
+    const div = document.createElement("div");
+    div.className="meme"; div.textContent=text;
+    document.getElementById("memeGrid").prepend(div);
+    memesCollected++;
+    localStorage.setItem("memesCollected", memesCollected);
+    document.getElementById("memeCount").textContent = "今日已收集梗圖：" + memesCollected;
+    updateFarm();
+}
+
+// ===========================
+// 今日完成
+// ===========================
+function markTodayDone(){
+    alert("🎉 今日學習已完成！");
+    localStorage.setItem("todayDone", "true");
+}
+
+// ===========================
+// 農場養成解鎖
+// ===========================
+function updateFarm(){
+    const farm = document.getElementById("farmArea");
+    farm.innerHTML = '<span class="farm-item">🌱</span>';
+    if(memesCollected>=3) farm.innerHTML+='<span class="farm-item">🐓</span>';
+    if(memesCollected>=6) farm.innerHTML+='<span class="farm-item">🌾</span>';
+    if(memesCollected>=10) farm.innerHTML+='<span class="farm-item">🏠</span>';
+}
+
+// ===========================
+// 初始化
+// ===========================
+loadWord();
+loadFill();
+updateFarm();
+</script>
+</body>
+</html>
